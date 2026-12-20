@@ -1,0 +1,5 @@
+engine_start.wav and engine_run.wav
+Source: Mihacappy, 412_coolstart.wav, CC0 1.0
+https://freesound.org/people/Mihacappy/sounds/871133/
+https://creativecommons.org/publicdomain/zero/1.0/
+IZ-412 recording. HQ preview converted to mono, normalized, trimmed, faded and looped for the F-150 in-game.
