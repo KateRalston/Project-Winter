@@ -10,7 +10,7 @@ const SETS := {
 	"snow": ["footstep_snow_%03d", -7.0, 1.0],
 	"concrete": ["footstep_concrete_%03d", -9.0, 1.0],
 	"wood": ["footstep_wood_%03d", -8.0, 1.0],
-	"carpet": ["footstep_carpet_%03d", -6.0, 1.0],
+	"carpet": ["footstep_carpet_%03d", -12.0, 0.86],   # 压低音量、降调：原来太炸，高频削掉后更闷更软
 	"tile": ["footstep_concrete_%03d", -9.0, 1.16],      # 瓷砖、大理石：水泥的声音调高，更脆
 	"metal": ["impactMetal_light_%03d", -15.0, 1.0],     # 铁板、钢格栅
 	"plate": ["impactPlate_light_%03d", -14.0, 0.9],     # 薄铁皮（货车厢、铁皮顶）
@@ -23,6 +23,7 @@ var _last := {}
 var _mat_names := {}
 var _mat_scan := 0
 var surface := "concrete"
+var _normal_bus: StringName = &"Master"
 
 func setup(p: CharacterBody3D) -> void:
 	player = p
@@ -44,6 +45,16 @@ func setup(p: CharacterBody3D) -> void:
 	_audio.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
 	_audio.max_polyphony = 3
 	add_child(_audio)
+	# 地毯专用的“软”通道：低通滤波削掉高频的嘶嘶声
+	if AudioServer.get_bus_index("StepSoft") < 0:
+		AudioServer.add_bus()
+		var b := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(b, "StepSoft")
+		AudioServer.set_bus_send(b, _audio.bus)
+		var lp := AudioEffectLowPassFilter.new()
+		lp.cutoff_hz = 2600.0
+		AudioServer.add_bus_effect(b, lp)
+	_normal_bus = _audio.bus
 
 ## 走一步：loud 0~1（蹲着轻、冲刺重）
 func step(loud := 0.6) -> void:
@@ -63,6 +74,7 @@ func step(loud := 0.6) -> void:
 		i = (i + 1) % list.size()
 	_last[surface] = i
 	_audio.stream = list[i]
+	_audio.bus = &"StepSoft" if surface == "carpet" else _normal_bus
 	var info: Array = SETS[surface]
 	# 整体比原来大 4 dB；屋里没有风雪声盖着、又有墙面回声，再大 5 dB
 	_audio.volume_db = info[1] + 4.0 + (5.0 if indoor else 0.0) + lerpf(-9.0, 3.0, loud)
@@ -102,8 +114,18 @@ func _detect() -> String:
 	if OS.get_environment("STEP_DEBUG") != "":
 		print("  HIT ", (node.get_path() if node else "ground"), " mat ", (_name_of(mat) if mat else "none"))
 	if mat == null:
+		# 高架车站站台（高度约 8 米）的地面没登记材质：以前掉进“写字楼楼层 = 瓷砖”，
+		# 声音被调高变脆，走一段还和水泥、雪混着换，听着很怪。按用户要求，站台统一用普通地板（木地板）的脚步声。
+		if _on_platform(feet):
+			return "wood"
 		return "tile" if feet.y > 3.0 else "concrete"   # 写字楼楼层没登记到的地方
-	return _classify(mat)
+	var cls := _classify(mat)
+	if (cls in ["concrete","tile"] or (cls == "snow" and _indoor())) and _on_platform(feet):
+		return "wood"   # 站台上零散的水泥 / 瓷砖碰撞体也一样，整个站台只有一种声音
+	return cls
+
+func _on_platform(feet: Vector3) -> bool:
+	return feet.y > 6.0 and feet.y < 10.0 and feet.x > 20.0 and feet.x < 70.0
 
 ## 碰撞体对应的零件材质：碰撞体挂在零件下面（_box），或者零件挂在碰撞体下面（家具、门）
 func _mat_of(node: Node) -> Material:
