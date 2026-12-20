@@ -226,6 +226,21 @@ func _ready() -> void:
 		screen.finish()
 		_slide_check(player,weapon)
 		return
+	if "--stepcheck" in test_args:
+		screen.finish()
+		var cnt:={}
+		for x in [34]:
+			for z in [-34,-31,-25,-22,-16,-10]:
+				player.global_position=Vector3(x,8.3,z)
+				player.velocity=Vector3.ZERO
+				for i in 6:await get_tree().physics_frame
+				if absf(player.global_position.y-8.0)>0.5:continue
+				var sf:String=player.footsteps._detect()
+				cnt[sf]=cnt.get(sf,0)+1
+				print("STEPPOS ",x," ",z," y ",snappedf(player.global_position.y,.01)," ",sf)
+		print("STEPPOS summary ",cnt)
+		get_tree().quit()
+		return
 	if "--eatshot" in test_args:
 		screen.finish()
 		_eat_check(player,inventory)
