@@ -1,0 +1,7 @@
+# Godot 缓存和临时文件
+.godot/
+*.tmp
+*.translation
+export_presets.cfg
+# 测试截图临时目录
+game/.tmp/
